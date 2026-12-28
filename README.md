@@ -3,6 +3,13 @@
 Clipboard, files and folder browsing between one Mac and one Android phone, directly over your Wi-Fi.
 No account and no cloud, unless you turn on the optional [relay](docs/FIREBASE.md) for when they are apart.
 
+## Two more ways to share
+
+* **Phone to Mac with Quick Share.** In any Android app choose Share > Quick Share and pick your Mac. Accept on the Mac. Files go to
+  Downloads, text goes to the clipboard, and links open in the browser. This works without pairing and without the Tether app on the phone.
+* **From Finder.** Right-click files, then Share > Tether, or Quick Actions > Send with Tether. macOS keeps new extensions off until you turn them on once
+  in System Settings > General > Login Items & Extensions.
+
 ## Download
 
 | | |
@@ -30,7 +37,11 @@ The relay was tested the same way against a local stand-in for Firebase (`macos/
 connections, expired sign-ins and server errors. It has not yet run against a real Firebase project.
 
 Built but not yet tested on real hardware: camera QR scanning, automatic discovery from a phone, Finder's
-Services menu, global shortcuts, drag and drop, open at login, battery behaviour, files over 300 MB.
+Services menu, global shortcuts, drag and drop, open at login, battery behaviour, files over 300 MB. 
+
+Quick Share receiving was tested against a separate simulated phone (`macos/scripts/quick-share-check.mjs`), not yet a real one. Google does not
+document the exchange, so a future Android update could break it. Finder's Share menu was tested with files and folders; the Quick Action
+has not been tried from Finder itself.
 
 Not built: WebRTC and push wake-up. The relay covers different networks without them.
 

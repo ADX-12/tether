@@ -50,3 +50,10 @@ Under `/relay/<uid>/`, where `tag` is the Mac's Bonjour tag and `call` is 32 ran
 | `s/<tag>/<call>/down/<n>` | Mac | the same |
 
 `n` counts from 0, padded to 10 digits. Readers process entries in order and delete them. Either side deletes the mailbox when it closes.
+
+## Quick Share
+
+Google's own protocol, unrelated to the rest of this document. `QuickShare.swift` implements the receiving side over Wi-Fi: Bonjour `_FC9F5ED42C8A._tcp`,
+a UKEY2 key exchange (P-256), then AES-256-CBC with HMAC-SHA256. Message formats: [google/nearby](https://github.com/google/nearby) and
+[google/ukey2](https://github.com/google/ukey2). Order of messages: [NearDrop's notes](https://github.com/grishka/NearDrop/blob/master/PROTOCOL.md).
+Sending to phones with Quick Share is not implemented: phones only appear after a Bluetooth signal that macOS apps cannot send.

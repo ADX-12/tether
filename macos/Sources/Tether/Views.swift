@@ -410,6 +410,18 @@ struct SettingsView: View {
                 }
                 Picker("Largest file", selection: bind(\.maxTransferMB)) { Text("No limit").tag(0); Text("100 MB").tag(100); Text("1 GB").tag(1024); Text("10 GB").tag(10240) }
             }
+            Section("Quick Share") {
+                Toggle("Receive from Android's Quick Share", isOn: Binding(get: { model.snap.settings.quickShare ?? true }, set: { v in model.update { $0.quickShare = v } }))
+                Text("On the phone, choose Share > Quick Share and pick \(model.snap.settings.deviceName). Both must be on the same Wi-Fi. Anyone on it can see this Mac's name, but nothing is saved until you accept.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let p = model.quickShareProblem { Text(p).foregroundStyle(.red) }
+            }
+            Section("Finder") {
+                LabeledContent("Share menu and Quick Actions") {
+                    Button("Open System Settings…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!) }
+                }
+                Text("If Tether is missing when you right-click a file, turn it on there under Extensions.").font(.caption).foregroundStyle(.secondary)
+            }
             Section("Connection") {
                 Toggle("Let paired devices connect automatically", isOn: bind(\.autoConnect))
                 TextField("Extra address", text: $address, prompt: Text("VPN address, optional"))

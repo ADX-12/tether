@@ -14,6 +14,8 @@ public struct Settings: Codable, Equatable {
     public var mutedNotifications: Set<String> = ["clipboard"]
     public var port: UInt16 = 47110
     public var extraAddress = ""
+    // Optional so settings saved by older versions still load. nil means on.
+    public var quickShare: Bool?
     public init() {}
 }
 

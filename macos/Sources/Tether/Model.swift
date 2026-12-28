@@ -32,6 +32,10 @@ final class AppModel: ObservableObject {
     @Published var chosenPeer: String?
     @Published private(set) var engine: Engine?
     private(set) var pasteboard = PasteboardWatcher()
+    @Published var quickShares: [QuickShareItem] = []
+    @Published var quickShareProblem: String?
+    let quickShare = QuickShareReceiver()
+    private let sharePanel = QuickSharePanel()
     private var openWhenDone: Set<UUID> = []
     private var refreshPending = false
     private var hotKeys: [EventHotKeyRef?] = []
@@ -63,6 +67,7 @@ final class AppModel: ObservableObject {
             pasteboard.onAccess = { [weak self] in self?.clipboardAccess = $0 }
             pasteboard.enabled = snap.settings.autoClipboard
             pasteboard.start()
+            startQuickShare()
         } catch { problem = error.localizedDescription }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         registerHotKeys()
@@ -120,6 +125,48 @@ final class AppModel: ObservableObject {
         engine?.update(snap.settings)
         pasteboard.enabled = snap.settings.autoClipboard
         applyTheme()
+        applyQuickShare()
+    }
+
+    // MARK: Quick Share
+
+    private func startQuickShare() {
+        quickShare.onChange = { i in Task { @MainActor in AppModel.shared.quickShareChanged(i) } }
+        quickShare.onText = { t, link in Task { @MainActor in AppModel.shared.quickShareText(t, link) } }
+        quickShare.onProblem = { m in Task { @MainActor in AppModel.shared.quickShareProblem = m } }
+        let engine = engine
+        quickShare.folder = {
+            // The folder chosen in Settings, else Downloads itself.
+            guard let b = engine?.snapshot().settings.downloadBookmark else {
+                return (FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0], {})
+            }
+            guard let u = Bookmarks.resolve(b) else { throw TetherError.message("The download folder is missing. Choose another in Settings") }
+            let scoped = u.startAccessingSecurityScopedResource()
+            return (u, { if scoped { u.stopAccessingSecurityScopedResource() } })
+        }
+        applyQuickShare()
+    }
+
+    private func applyQuickShare() { quickShare.advertise(as: snap.settings.quickShare ?? true ? snap.settings.deviceName : nil) }
+
+    func quickShareChanged(_ i: QuickShareItem) {
+        if i.state == .withdrawn { quickShares.removeAll { $0.id == i.id } }
+        else if let k = quickShares.firstIndex(where: { $0.id == i.id }) { quickShares[k] = i }
+        else { quickShares.append(i) }
+        if i.state == .done {
+            if !i.files.isEmpty { notify("received", "Received \(i.files.count == 1 ? i.saved.first?.lastPathComponent ?? i.files[0] : "\(i.files.count) files")", "From \(i.sender)") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [self] in dismissQuickShare(i.id) }
+        }
+        sharePanel.update(self)
+    }
+
+    func dismissQuickShare(_ id: UUID) { quickShares.removeAll { $0.id == id }; sharePanel.update(self) }
+
+    private func quickShareText(_ text: String, _ link: Bool) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Only web links open; anything else could start another app, so it goes to the clipboard.
+        if link, let u = URL(string: t), ["http", "https"].contains(u.scheme?.lowercased()), u.host != nil { NSWorkspace.shared.open(u) }
+        else { pasteboard.write(text, html: nil) }
     }
 
     private func applyTheme() {

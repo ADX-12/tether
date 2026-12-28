@@ -502,7 +502,7 @@ public final class TransferManager {
     }
 
     /// Same marker browsers set, so Gatekeeper checks received apps before they first run.
-    private static func quarantine(_ u: URL) {
+    static func quarantine(_ u: URL) {
         let v = "0081;\(String(Int(Date().timeIntervalSince1970), radix: 16));Tether;"
         _ = v.withCString { setxattr(u.path, "com.apple.quarantine", $0, strlen($0), 0, 0) }
     }

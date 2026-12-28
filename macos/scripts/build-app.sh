@@ -11,7 +11,7 @@ app=../dist/Tether.app
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 lipo -create .build/{arm64,x86_64}/release/Tether -output "$app/Contents/MacOS/Tether"
 cp Resources/Info.plist "$app/Contents/"
-stamp() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$app/Contents/Info.plist"; }
+stamp() { plutil -replace "$1" -string "$2" "$app/Contents/Info.plist"; }
 stamp CFBundleShortVersionString "$(prop version)"; stamp CFBundleVersion "$(prop code)"
 stamp TetherPublished "$(prop date)"; stamp TetherNews "$(prop news)"
 if [ ! -f Resources/AppIcon.icns ]; then
@@ -20,6 +20,19 @@ if [ ! -f Resources/AppIcon.icns ]; then
   iconutil -c icns "$t/AppIcon.iconset" -o Resources/AppIcon.icns; rm -r "$t"
 fi
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
+# Finder's Share menu and Quick Actions. Both run the same code; only Info.plist differs.
+bin=.build/share; mkdir -p $bin
+for arch in arm64 x86_64; do
+  swiftc -O -parse-as-library -application-extension -module-name TetherShare -target $arch-apple-macosx14.0 \
+    -Xlinker -e -Xlinker _NSExtensionMain Extension/Share.swift -o $bin/$arch
+done
+for kind in Share Action; do
+  x="$app/Contents/PlugIns/Tether$kind.appex"; mkdir -p "$x/Contents/MacOS" "$x/Contents/Resources"
+  lipo -create $bin/arm64 $bin/x86_64 -output "$x/Contents/MacOS/TetherShare"
+  cp Extension/$kind.plist "$x/Contents/Info.plist"; cp Resources/AppIcon.icns "$x/Contents/Resources/"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(prop version)" -c "Set :CFBundleVersion $(prop code)" "$x/Contents/Info.plist"
+  codesign --force --options runtime --entitlements Extension/Share.entitlements --sign "${SIGN_ID:--}" "$x"
+done
 codesign --force --options runtime --entitlements Resources/Tether.entitlements --sign "${SIGN_ID:--}" "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" ../dist/Tether-mac.zip

@@ -48,3 +48,14 @@ To revoke access, use Devices > Remove on the Mac or Settings > Remove on the ph
 | Browse the other device | File Explorer | Files |
 
 Received files go to `Downloads/Tether` on the Mac and `Download/Tether` on the phone. Both can be changed in Settings.
+
+## Finder sharing
+
+1. Open Tether once from Applications.
+2. Go to System Settings > General > Login Items & Extensions. Under Extensions, turn on Tether for **Sharing** and Send with Tether for **Finder** or **Actions**. Wording varies by macOS version.
+3. Right-click a file: Share > Tether, or Quick Actions > Send with Tether. It goes to your paired phone, or waits until the phone is back.
+
+## Quick Share
+
+On by default in the Mac's Settings. The phone needs no setup: both devices on the same Wi-Fi, then Share > Quick Share > your Mac, and Accept on the Mac.
+Check that the four-digit code matches the one on the phone.

@@ -32,6 +32,21 @@ import TetherCore
                 try? r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("about.png"))
             }
             about.close()
+            func item(_ files: [String], _ links: Int, _ state: QuickShareItem.State, _ got: Int64 = 0) -> QuickShareItem {
+                var i = QuickShareItem(sender: "Pixel 9", pin: "4821", files: files, texts: 0, links: links, total: files.isEmpty ? 0 : 48_200_000)
+                i.state = state; i.received = got; i.saved = files.map { URL(fileURLWithPath: "/tmp/" + $0) }; return i
+            }
+            AppModel.shared.quickShares = [item(["Holiday at the beach 2026.mp4"], 0, .asking), item([], 1, .asking), item(["a", "b"], 0, .receiving, 21_000_000),
+                                           item(["IMG_2041.jpg"], 0, .done), item(["a"], 0, .failed("The connection was lost"))]
+            let shares = NSHostingView(rootView: QuickShareList().environmentObject(AppModel.shared).background(Color(nsColor: .windowBackgroundColor)))
+            shares.frame.size = shares.fittingSize
+            let sw = NSWindow(contentRect: shares.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            sw.isReleasedWhenClosed = false; sw.contentView = shares; sw.orderFront(nil); await pause(1)
+            if let r = shares.bitmapImageRepForCachingDisplay(in: shares.bounds) {
+                shares.cacheDisplay(in: shares.bounds, to: r)
+                try? r.representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent("shares.png"))
+            }
+            sw.close(); AppModel.shared.quickShares = []
             m.beginPairing(); await pause(1.5); shoot("pair")
             if case .showing(let l) = m.pairing { try? l.write(to: dir.appendingPathComponent("link"), atomically: true, encoding: .utf8) }
             while true { if case .confirm = m.pairing { break }; await pause(0.2) }

@@ -13,8 +13,8 @@
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>Tether connects to your paired phone over your local network.</string>
-  <key>NSBonjourServices</key><array><string>_tether._tcp</string></array>
+  <key>NSLocalNetworkUsageDescription</key><string>Tether connects to your paired phone, and receives from Quick Share, over your local network.</string>
+  <key>NSBonjourServices</key><array><string>_tether._tcp</string><string>_FC9F5ED42C8A._tcp</string></array>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Any file</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>

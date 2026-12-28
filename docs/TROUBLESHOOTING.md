@@ -18,3 +18,5 @@
 | Relay works on Wi-Fi but not mobile data | Turn off Wi-Fi only in the phone's Settings |
 | Phone has no relay setting | It receives the setup from the Mac. Connect once on the same Wi-Fi after turning the relay on |
 | "Waiting for Wi-Fi: larger than the relay limit" | It sends itself on the same network, or raise the limit in the Mac's Settings |
+| Mac missing in Quick Share | Same Wi-Fi on both, not a guest network. Allow Tether under System Settings > Privacy & Security > Local Network, and check that Quick Share is on in Tether's Settings |
+| Tether missing in Finder's Share menu | Turn it on in System Settings > General > Login Items & Extensions. Keep Tether in Applications |

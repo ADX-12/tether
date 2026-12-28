@@ -8,6 +8,7 @@ setbuf(stdout, nil)
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "host" {
     try runHost(URL(fileURLWithPath: CommandLine.arguments[2])); exit(0)
 }
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "quickshare" { runQuickShare(URL(fileURLWithPath: CommandLine.arguments[2])) }
 let group = CommandLine.arguments.dropFirst().first ?? "all"
 let portBase: UInt16 = group == "large" ? 47410 : 47310
 var failures = 0
