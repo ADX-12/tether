@@ -1,0 +1,2 @@
+<!-- Debug builds may talk to the local relay test server, which has no TLS. Release builds may not. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true" /></manifest>

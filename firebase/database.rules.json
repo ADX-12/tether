@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "relay": {
+      "YOUR_USER_UID": {
+        ".read": "auth != null && auth.uid === 'YOUR_USER_UID'",
+        ".write": "auth != null && auth.uid === 'YOUR_USER_UID'"
+      }
+    }
+  }
+}

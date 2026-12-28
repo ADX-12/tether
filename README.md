@@ -1,0 +1,63 @@
+# Tether
+
+Clipboard, files and folder browsing between one Mac and one Android phone, directly over your Wi-Fi.
+No account and no cloud, unless you turn on the optional [relay](docs/FIREBASE.md) for when they are apart.
+
+## Download
+
+| | |
+|---|---|
+| **Mac** (macOS 14 or later, Apple silicon or Intel) | [Tether-mac.zip](https://github.com/ADX-12/tether/releases/latest/download/Tether-mac.zip) |
+| **Android** (11 or later) | [Tether.apk](https://github.com/ADX-12/tether/releases/latest/download/Tether.apk) |
+
+**On the Mac**, unzip, move Tether to Applications and open it. It is not notarised by Apple, so macOS blocks it the first time:
+go to System Settings > Privacy & Security and choose **Open Anyway**.
+**On the phone**, open the APK and allow installing from your browser when asked.
+Then open Tether on both and scan the Mac's pairing code.
+
+Each person pairs their own Mac and phone. Nobody else can connect to yours.
+
+Full guide: [docs/SETUP.md](docs/SETUP.md). See also [Architecture](docs/ARCHITECTURE.md), [Protocol](docs/PROTOCOL.md),
+[Security](docs/SECURITY.md) and [Troubleshooting](docs/TROUBLESHOOTING.md).
+
+## Status
+
+Tested automatically (Mac engine to Mac engine) and with the Android app in an Android 14 emulator against the Mac code:
+pairing, clipboard both ways, files both ways, folder ZIPs, folder upload, browse/search/rename/delete, name conflicts,
+identical-file detection, resume after network loss and after the app is killed, offline queue on both sides, revoking.
+
+The relay was tested the same way against a local stand-in for Firebase (`macos/scripts/relay-test-server.mjs`), including dropped
+connections, expired sign-ins and server errors. It has not yet run against a real Firebase project.
+
+Built but not yet tested on real hardware: camera QR scanning, automatic discovery from a phone, Finder's
+Services menu, global shortcuts, drag and drop, open at login, battery behaviour, files over 300 MB.
+
+Not built: WebRTC and push wake-up. The relay covers different networks without them.
+
+## Build
+
+Mac (Command Line Tools are enough):
+
+    macos/scripts/build-app.sh      # writes dist/Tether.app and dist/Tether-mac.zip
+    macos/scripts/check.sh          # runs the end-to-end checks
+
+Android (JDK 17, Android SDK platform 37):
+
+    export JAVA_HOME=/path/to/jdk17
+    echo "sdk.dir=$HOME/Library/Android/sdk" > android/local.properties
+    android/scripts/make-key.sh     # once; creates your private signing key
+    cd android && ./gradlew :app:testDebugUnitTest :app:assembleRelease
+
+**Back up `android/tether.keystore` and `android/keystore.properties`.** Without them you cannot update the installed app,
+only uninstall and start again. Both are ignored by Git; keep them private.
+
+### Publishing a new version
+
+Edit `version.properties` (raise both `version` and `code`), build both apps, then:
+
+    cp android/app/build/outputs/apk/release/app-release.apk dist/Tether.apk
+    gh release create v1.2 dist/Tether-mac.zip dist/Tether.apk --title "Tether 1.2" --notes "What changed"
+
+**Check for updates** in both apps' Settings then offers it.
+
+Developed by Apurva Donde

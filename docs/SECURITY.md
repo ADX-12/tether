@@ -1,0 +1,31 @@
+# Security
+
+| Topic | How it works |
+|---|---|
+| Encryption | Noise `IKpsk2` with X25519, AES-256-GCM and SHA-256. New keys per connection, renewed at least daily |
+| Why not TLS on Wi-Fi | Noise gives the same protections (encryption, authentication of both sides, forward secrecy) without certificates |
+| Pairing | One-time 256-bit secret in the QR code, valid 5 minutes, plus a 6-digit comparison confirmed on both devices |
+| Unknown devices | Refused during the handshake, before any request is read |
+| Mac keys | Keychain. Peers, clipboard history and the transfer list are AES-256-GCM encrypted on disk |
+| Phone keys | Stored encrypted by a key in Android Keystore. Excluded from backups |
+| Mac files | App Sandbox plus security-scoped bookmarks: macOS itself blocks folders you did not choose |
+| Phone files | Only switched-on folders are served. `..`, absolute paths and escaping symlinks are refused |
+| Relay | Same end-to-end encryption, plus HTTPS. Firebase sees when data moves, how much, and your devices' IP addresses, never content or file names |
+| Relay access | Rules admit one account only. The Mac stores a refresh token, not the password, and gives it to paired phones over the encrypted channel |
+| Integrity | SHA-256 checked before a received file appears in its folder |
+| Logs | No file contents, names, clipboard text or keys are logged |
+| Update check | Only when you press the button. Asks GitHub for the latest version and sends nothing about you or your devices |
+
+## Know the limits
+
+* A paired device is trusted: it can read, change and delete files in shared folders, and send files, without asking each time.
+  If you lose the phone, remove it on the Mac at once.
+* The permission for standard phone folders is broad (All files access). Tether limits itself to the folders you switch on,
+  but Android does not enforce that. Use "Add another folder" instead if you prefer Android to enforce it.
+* Deleting a phone file from the Mac is permanent. Deleting a Mac file from the phone moves it to the Trash.
+* With the relay on, a removed phone could still hold the Firebase token. It cannot decrypt anything or connect to the Mac, but it could
+  disturb or fill the relay. If a phone is lost, change the relay account's password in Firebase and set up the relay again.
+* Clipboard items marked private by password managers are skipped. An app that does not mark them cannot be recognised.
+* Partial and queued files wait unencrypted in the app's private storage until sent or finished.
+* The Mac announces a random-looking device tag on the local network. It does not contain your name.
+* This protocol implementation is new and has not been independently audited.
