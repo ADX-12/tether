@@ -21,6 +21,8 @@ android {
         versionCode = release.getProperty("code").toInt()
         versionName = release.getProperty("version")
         buildConfigField("String", "PUBLISHED", "\"${release.getProperty("date")}\"")
+        // Only debug builds can be pointed at a test server: -PupdateServer=http://127.0.0.1:9100
+        buildConfigField("String", "UPDATE_SERVER", "\"\"")
         buildConfigField("String", "NEWS", "\"${release.getProperty("news")}\"")
     }
     signingConfigs {
@@ -32,6 +34,7 @@ android {
         }
     }
     buildTypes {
+        debug { buildConfigField("String", "UPDATE_SERVER", "\"${findProperty("updateServer") ?: ""}\"") }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -240,6 +240,45 @@ var off = mac.engine.snapshot().settings; off.remoteScreen = false; mac.engine.u
 asked = []; mac.engine.onScreen = { a, done in asked.append(a); done(.success(nil)) }
 check("refused when switched off", ask(.lock).hasPrefix("Turned off") && asked.isEmpty)
 
+print("Updates")
+func updates() throws {
+    let private_ = SecKeyCreateRandomKey([kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary, nil)!
+    let key = SecKeyCopyExternalRepresentation(SecKeyCopyPublicKey(private_)!, nil)! as Data
+    func run(_ tool: String, _ a: String...) throws { let p = Process(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = a; p.standardError = FileHandle.nullDevice; try p.run(); p.waitUntilExit() }
+    func app(_ folder: String, _ version: String, id: String = "app.tether.updatecheck", minimum: String = "14.0") throws -> URL {
+        let a = base.appendingPathComponent("updates/\(folder)/Tether.app"), c = a.appendingPathComponent("Contents")
+        try fm.createDirectory(at: c.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try fm.copyItem(atPath: "/usr/bin/true", toPath: c.appendingPathComponent("MacOS/Tether").path)
+        let i = ["CFBundleIdentifier": id, "CFBundleShortVersionString": version, "CFBundleExecutable": "Tether", "CFBundlePackageType": "APPL", "LSMinimumSystemVersion": minimum]
+        try PropertyListSerialization.data(fromPropertyList: i, format: .xml, options: 0).write(to: c.appendingPathComponent("Info.plist"))
+        try run("/usr/bin/codesign", "--force", "--sign", "-", a.path); return a
+    }
+    func zip(_ a: URL) throws -> Data { let z = a.deletingLastPathComponent().appendingPathComponent("a.zip"); try run("/usr/bin/ditto", "-c", "-k", "--keepParent", a.path, z.path); return try Data(contentsOf: z) }
+    func sign(_ d: Data, _ v: String) -> Data {
+        SecKeyCreateSignature(private_, .rsaSignatureMessagePKCS1v15SHA256, UpdatePackage.message(version: v, sha256: Data(SHA256.hash(data: d)).hex) as CFData, nil)! as Data
+    }
+    let old = try app("old", "1.9")
+    func now() -> String { (NSDictionary(contentsOf: old.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String) ?? "missing" }
+    func refused(_ d: Data, _ v: String, _ s: Data, _ k: Data = key) -> Bool { do { try UpdatePackage.install(d, version: v, signature: s, over: old, key: k); return false } catch { return now() == "1.9" } }
+    let good = try zip(app("new", "1.10"))
+    var bad = good; bad[bad.count / 2] ^= 1
+    check("a changed package is refused", refused(bad, "1.10", sign(good, "1.10")))
+    check("another key is refused", refused(good, "1.10", sign(good, "1.10"), UpdatePackage.key))
+    check("a signature for another version is refused", refused(good, "1.11", sign(good, "1.10")))
+    check("a wrong version label is refused", refused(good, "1.11", sign(good, "1.11")))
+    let older = try zip(app("older", "1.8")); check("an older version is refused", refused(older, "1.8", sign(older, "1.8")))
+    let other = try zip(app("other", "1.10", id: "com.example.other")); check("another app is refused", refused(other, "1.10", sign(other, "1.10")))
+    let future = try zip(app("future", "1.10", minimum: "99.0")); check("a version for a newer macOS is refused", refused(future, "1.10", sign(future, "1.10")))
+    let broken = try app("broken", "1.10"); try Data("x".utf8).write(to: broken.appendingPathComponent("Contents/MacOS/Tether"))
+    let b = try zip(broken); check("a damaged app is refused", refused(b, "1.10", sign(b, "1.10")))
+    try UpdatePackage.install(good, version: "1.10", signature: sign(good, "1.10"), over: old, key: key)
+    check("a signed newer version is installed", now() == "1.10")
+    let asset = "https://github.com/\(Release.repo)/releases/download/v2/Tether-mac.zip"
+    func parse(_ u: String) -> Release? { Release(Data(#"{"tag_name":"v2","html_url":"https://github.com/\#(Release.repo)/releases/tag/v2","assets":[{"name":"Tether-mac.zip","browser_download_url":"\#(u)"}]}"#.utf8)) }
+    check("finds the download, on this repository only", parse(asset)?.package != nil && parse("https://example.com/Tether-mac.zip")?.package == nil)
+}
+try updates()
+
 print("Offline queue")
 phone.engine.disconnectAll()
 _ = wait { mac.engine.snapshot().online.isEmpty }

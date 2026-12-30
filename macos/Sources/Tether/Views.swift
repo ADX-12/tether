@@ -540,42 +540,65 @@ struct RelaySetupView: View {
 }
 
 struct AboutSection: View {
-    @State private var latest: Release?
-    @State private var status = ""
-    @State private var checking = false
-    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    @ObservedObject var updates = AppUpdate.shared
     private let published = Bundle.main.object(forInfoDictionaryKey: "TetherPublished") as? String ?? ""
     private let news = Bundle.main.object(forInfoDictionaryKey: "TetherNews") as? String ?? ""
 
     var body: some View {
         Section("About") {
-            LabeledContent("Version", value: version)
+            LabeledContent("Version", value: updates.version)
             LabeledContent("Published") {
                 if let d = try? Date(published, strategy: .iso8601.year().month().day()) { Text(d, format: .dateTime.day().month(.wide).year()) } else { Text(published) }
             }
             LabeledContent("What's new") { Text(news).multilineTextAlignment(.trailing) }
             LabeledContent("Updates") {
                 HStack {
-                    if checking { ProgressView().controlSize(.small) }
-                    if let latest, latest.isNewer(than: version) {
-                        Text("Version \(latest.version) is available")
-                        Button("Download…") { NSWorkspace.shared.open(latest.page) }.buttonStyle(.borderedProminent)
+                    if updates.busy { ProgressView().controlSize(.small) }
+                    if let r = updates.available {
+                        Text(updates.busy ? "Installing version \(r.version)" : "Version \(r.version) is available")
+                        if r.package == nil { Button("Download…") { NSWorkspace.shared.open(r.page) }.buttonStyle(.borderedProminent) }
+                        else { Button("Install and Reopen") { updates.install() }.buttonStyle(.borderedProminent).disabled(updates.busy) }
                     } else {
-                        Text(status).foregroundStyle(.secondary)
-                        Button("Check Now") { check() }.disabled(checking)
+                        Text(updates.status).foregroundStyle(.secondary)
+                        Button("Check Now") { updates.check() }.disabled(updates.busy)
                     }
+                }
+            }
+            if let r = updates.available, let e = updates.error {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Spacer()
+                    Button("Download Instead…") { NSWorkspace.shared.open(r.page) }
                 }
             }
             Text("Developed by Apurva Donde").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
     }
+}
 
-    private func check() {
-        checking = true; status = ""
+@MainActor final class AppUpdate: ObservableObject {
+    static let shared = AppUpdate()
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    @Published var available: Release?
+    @Published var status = ""
+    @Published var error: String?
+    @Published var busy = false
+
+    func check() {
+        busy = true; status = ""; error = nil
         Task {
-            do { let r = try await Release.latest(); latest = r; status = r.isNewer(than: version) ? "" : "You have the latest version" }
+            do { let r = try await Release.latest(); available = r.isNewer(than: version) ? r : nil; status = "You have the latest version" }
             catch { status = "Could not check. Try again later" }
-            checking = false
+            busy = false
+        }
+    }
+
+    func install() {
+        guard let r = available else { return }
+        busy = true; error = nil
+        Task {
+            do { try await r.install(); NSApp.terminate(nil) }
+            catch { self.error = error.localizedDescription; busy = false }
         }
     }
 }

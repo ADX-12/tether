@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Tether.app. Set SIGN_ID to a "Developer ID Application" identity to sign with it instead of ad hoc.
+# Builds and signs dist/Tether.app and its update package. Set SIGN_ID to a "Developer ID Application" identity to sign with it instead of ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 prop() { sed -n "s/^$1=//p" ../version.properties; }
@@ -33,7 +33,16 @@ for kind in Share Action; do
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(prop version)" -c "Set :CFBundleVersion $(prop code)" "$x/Contents/Info.plist"
   codesign --force --options runtime --entitlements Extension/Share.entitlements --sign "${SIGN_ID:--}" "$x"
 done
+# Installs updates. Not sandboxed, unlike the app.
+x="$app/Contents/XPCServices/Updater.xpc"; mkdir -p "$x/Contents/MacOS"
+for arch in arm64 x86_64; do
+  swiftc -O -module-name Updater -target $arch-apple-macosx14.0 Updater/main.swift Sources/TetherCore/UpdatePackage.swift -o $bin/updater-$arch
+done
+lipo -create $bin/updater-{arm64,x86_64} -output "$x/Contents/MacOS/Updater"; cp Updater/Info.plist "$x/Contents/"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(prop version)" -c "Set :CFBundleVersion $(prop code)" "$x/Contents/Info.plist"
+codesign --force --options runtime --sign "${SIGN_ID:--}" "$x"
 codesign --force --options runtime --entitlements Resources/Tether.entitlements --sign "${SIGN_ID:--}" "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" ../dist/Tether-mac.zip
+scripts/sign-update.sh
 echo "Built $(cd "$app" && pwd)"

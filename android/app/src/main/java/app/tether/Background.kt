@@ -97,7 +97,11 @@ class SyncService : Service() {
 
 class BootReceiver : BroadcastReceiver() {
     // Creating the process already ran App.onCreate, which loads everything; this makes sure the service is up.
-    override fun onReceive(c: Context, i: Intent) = SyncService.sync(c)
+    override fun onReceive(c: Context, i: Intent) {
+        SyncService.sync(c)
+        // Android closes the app to update it, so say when it is done.
+        if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Notes.event(c, "Tether was updated", "Now version ${BuildConfig.VERSION_NAME}. Tap to open", null)
+    }
 }
 
 /** Android lets only the focused window read the clipboard, so this invisible one takes focus, reads, sends and closes. */

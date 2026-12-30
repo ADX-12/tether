@@ -19,6 +19,15 @@ Lock the Mac from the phone or the phone from the Mac, or turn on the other devi
 * A Mac that is asleep cannot be reached. To keep a plugged-in Mac reachable, see [Troubleshooting](docs/TROUBLESHOOTING.md).
 * Either device can refuse these requests in its Settings.
 
+## Updates
+
+From version 1.4, Tether updates itself: check for updates in Settings, then install with one tap. Nothing to download or unzip, and pairing and settings stay.
+
+* **Mac:** Tether replaces itself and reopens. macOS may ask you to allow Tether under App Management, or ask about the Keychain (choose Always Allow).
+* **Android:** the first time, allow Tether to install apps. Android also asks you to confirm each update.
+* Both only accept a newer version signed with the developer's key.
+* Coming from 1.3 or older, install 1.4 by hand once.
+
 ## Download
 
 | | |
@@ -79,8 +88,9 @@ only uninstall and start again. Both are ignored by Git; keep them private.
 Edit `version.properties` (raise both `version` and `code`), build both apps, then:
 
     cp android/app/build/outputs/apk/release/app-release.apk dist/Tether.apk
-    gh release create v1.2 dist/Tether-mac.zip dist/Tether.apk --title "Tether 1.2" --notes "What changed"
+    gh release create v1.5 dist/Tether-mac.zip dist/Tether-mac.zip.sig dist/Tether.apk --title "Tether 1.5" --notes "What changed"
 
-**Check for updates** in both apps' Settings then offers it.
+Keep these file names, and include the `.sig` file: without it, Macs can only offer the download page. `build-app.sh` makes it with the
+Android release key. Both apps then offer the new version under **Check for updates**.
 
 Developed by Apurva Donde

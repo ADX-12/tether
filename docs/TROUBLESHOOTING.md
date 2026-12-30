@@ -24,3 +24,6 @@
 | Android will not uninstall Tether | Turn off Let the Mac lock this phone first |
 | Mac cannot turn on the phone's screen | Android Settings > Apps > Special app access > Turn screen on > allow Tether. Also turn on Keep running in the background |
 | Phone cannot reach the Mac after a while | The Mac fell asleep. On a MacBook, turn on System Settings > Battery > Options > Prevent automatic sleeping on power adapter when the display is off, and keep it plugged in with the lid open |
+| Mac update: "macOS did not let Tether replace itself" | System Settings > Privacy & Security > App Management > allow Tether, then try again. Or choose Download Instead |
+| Mac update: "Move Tether to the Applications folder" | Tether was opened from Downloads. Quit it, move it to Applications and open it there |
+| Phone update asks for a permission | Allow Tether under Install unknown apps, go back, and the update continues |

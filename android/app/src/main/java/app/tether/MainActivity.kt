@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import app.tether.core.Release
 import app.tether.core.Session
 import app.tether.core.State
 import app.tether.core.Transfer
@@ -492,22 +491,30 @@ private data class Remote(val name: String, val dir: Boolean, val size: Long, va
 
 @Composable private fun About() {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var latest by remember { mutableStateOf<Release?>(null) }
-    var status by remember { mutableStateOf("Tap to check") }
-    val update = latest?.takeIf { it.newerThan(BuildConfig.VERSION_NAME) }
+    val update = Updates.available
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (ctx.packageManager.canRequestPackageInstalls()) Updates.install(ctx) else Updates.status = "Android needs that permission before Tether can install the update. Tap to try again"
+    }
     ListItem({ Text("Version") }, trailingContent = { Text(BuildConfig.VERSION_NAME) })
     ListItem({ Text("Published") }, trailingContent = {
         Text(java.time.LocalDate.parse(BuildConfig.PUBLISHED).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)))
     })
     ListItem({ Text("What's new") }, supportingContent = { Text(BuildConfig.NEWS) })
     ListItem({ Text(if (update != null) "Version ${update.version} is available" else "Check for updates") }, Modifier.clickable {
-        if (update != null) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.page))) }
-        else scope.launch {
-            status = "Checking"
-            status = runCatching { withContext(Dispatchers.IO) { Release.latest() } }.fold({ latest = it; "You have the latest version" }, { "Could not check. Try again later" })
+        when {
+            Updates.busy -> {}
+            update == null -> Updates.check()
+            Updates.confirm != null -> Updates.askAndroid(ctx)
+            ctx.packageManager.canRequestPackageInstalls() -> Updates.install(ctx)
+            else -> allow.launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
         }
-    }, supportingContent = { Text(if (update != null) "Tap to download" else status) })
+    }, supportingContent = {
+        Column {
+            Text(Updates.status)
+            if (Updates.busy && update != null) LinearProgressIndicator({ Updates.progress }, Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+    })
+    if (update != null && !Updates.busy) ListItem({ Text("Open the download page instead") }, Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.page))) } })
     ListItem({ Text("Developed by Apurva Donde") })
 }
 

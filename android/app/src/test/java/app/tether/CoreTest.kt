@@ -42,6 +42,9 @@ class CoreTest {
     @Test fun updates() {
         val r = Release.parse("""{"tag_name":"v1.10","html_url":"https://github.com/${Release.REPO}/releases/tag/v1.10"}""")
         assertTrue(r.newerThan("1.9") && r.newerThan("1.1")); assertFalse(r.newerThan("1.10")); assertFalse(r.newerThan("2.0"))
+        fun apk(u: String) = Release.parse("""{"tag_name":"v2","html_url":"https://github.com/${Release.REPO}/x","assets":[{"name":"other"},{"name":"Tether.apk","browser_download_url":"$u"}]}""").apk
+        val good = "https://github.com/${Release.REPO}/releases/download/v2/Tether.apk"
+        assertEquals(good, apk(good)); assertNull(apk("https://example.com/Tether.apk")); assertNull(r.apk)
         assertThrows(Exception::class.java) { Release.parse("""{"tag_name":"v9","html_url":"https://example.com/x"}""") }
     }
 

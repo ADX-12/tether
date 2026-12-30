@@ -85,6 +85,7 @@ Items that password managers mark as concealed or transient are never read or se
 * The Mac must be awake. Its display may be off or locked.
 * Locking the Mac uses a private macOS call, because there is no public one. If Apple removes it, the phone shows an error and the rest keeps working.
 * Locking the phone needs device admin with the single policy `force-lock`. Android then asks for the PIN, pattern or password, not a fingerprint.
+* If the release key is lost, installed copies on both systems can no longer be updated from inside the app.
 * Without a paid Apple Developer ID the Mac app is ad-hoc signed: it runs on your Mac but is not notarised.
 
 ## Roadmap

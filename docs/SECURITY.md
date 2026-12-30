@@ -17,7 +17,8 @@
 | Quick Share | Separate from pairing. While on, anyone on the same network can see this Mac's name and ask to send. Nothing is saved until you accept; the four-digit code shows whether you are connected to the right phone. Encrypted in transit. It cannot browse folders, read the clipboard or reach paired devices. Turn it off in Settings on networks you do not trust |
 | Lock and wake | Only paired devices, over the same encrypted channel. There is no unlock request. Each device can refuse in Settings. On Android, Tether asks for the lock ability only: it cannot erase the phone or change its PIN |
 | Finder extensions | Sandboxed. They see only the files you choose, and hand them to Tether |
-| Update check | Only when you press the button. Asks GitHub for the latest version and sends nothing about you or your devices |
+| Updates | Checked only when you press the button, and installed only when you approve. Asks GitHub and sends nothing about you or your devices. The Mac app checks an RSA signature that covers the file and its version; Android checks that the key matches the installed app. A changed, older or foreign package is refused, even if the GitHub account were taken over |
+| Mac updater | A small service inside the app that is not sandboxed, because a sandboxed app cannot replace itself. Only Tether can reach it. It checks the signature itself and only replaces the app it sits in. As the signature is checked, macOS does not ask about the unnotarised update again |
 
 ## Know the limits
 

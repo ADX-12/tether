@@ -32,6 +32,9 @@ struct TetherApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
+        #if UPDATETEST
+        UpdateTest.run(); return
+        #endif
         UNUserNotificationCenter.current().delegate = self
         NSApp.servicesProvider = self
         AppModel.shared.start()
