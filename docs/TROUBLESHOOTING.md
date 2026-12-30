@@ -20,3 +20,7 @@
 | "Waiting for Wi-Fi: larger than the relay limit" | It sends itself on the same network, or raise the limit in the Mac's Settings |
 | Mac missing in Quick Share | Same Wi-Fi on both, not a guest network. Allow Tether under System Settings > Privacy & Security > Local Network, and check that Quick Share is on in Tether's Settings |
 | Tether missing in Finder's Share menu | Turn it on in System Settings > General > Login Items & Extensions. Keep Tether in Applications |
+| Android blocks "Let the Mac lock this phone" | Newer Android versions restrict apps installed from a file. Open Settings > Apps > Tether, tap the three dots, choose Allow restricted settings, then try again |
+| Android will not uninstall Tether | Turn off Let the Mac lock this phone first |
+| Mac cannot turn on the phone's screen | Android Settings > Apps > Special app access > Turn screen on > allow Tether. Also turn on Keep running in the background |
+| Phone cannot reach the Mac after a while | The Mac fell asleep. On a MacBook, turn on System Settings > Battery > Options > Prevent automatic sleeping on power adapter when the display is off, and keep it plugged in with the lid open |

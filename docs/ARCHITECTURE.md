@@ -82,7 +82,9 @@ Items that password managers mark as concealed or transient are never read or se
 ## Other limits
 
 * iOS-style instant wake is not possible: aggressive battery savers may stop the phone's service. Exempt Tether from battery optimisation.
-* The Mac must be awake.
+* The Mac must be awake. Its display may be off or locked.
+* Locking the Mac uses a private macOS call, because there is no public one. If Apple removes it, the phone shows an error and the rest keeps working.
+* Locking the phone needs device admin with the single policy `force-lock`. Android then asks for the PIN, pattern or password, not a fingerprint.
 * Without a paid Apple Developer ID the Mac app is ad-hoc signed: it runs on your Mac but is not notarised.
 
 ## Roadmap

@@ -17,7 +17,7 @@ JSON messages have `t` (type). Requests carry `id`; answers are `{"t":"res","id"
 
 | t | Fields |
 |---|---|
-| hello | name, platform, free, total |
+| hello | name, platform, free, total, screen? : true if the sender knows screen.lock and screen.wake |
 | ping / pong | |
 | pair.request / pair.accept / pair.reject / pair.done | request: name; accept: psk, name |
 | unpair | |
@@ -27,6 +27,7 @@ JSON messages have `t` (type). Requests carry `id`; answers are `{"t":"res","id"
 | fs.list | root, path → entries:[{name,dir,size,mtime}] |
 | fs.search | root, path, query → entries (name is relative path) |
 | fs.mkdir / fs.rename / fs.delete | root, path, (newName) |
+| screen.lock / screen.wake | → note? : a remark to show. Answered after checking that the screen really locked or turned on |
 | xfer.get | xid, root, path : ask the peer to send. A folder is sent as a ZIP |
 | xfer.offer | xid, name, size, mtime, pull, root?, path?, rel?, conflict |
 | xfer.exists | xid, size, sha256? : destination is taken |

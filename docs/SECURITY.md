@@ -15,6 +15,7 @@
 | Integrity | SHA-256 checked before a received file appears in its folder |
 | Logs | No file contents, names, clipboard text or keys are logged |
 | Quick Share | Separate from pairing. While on, anyone on the same network can see this Mac's name and ask to send. Nothing is saved until you accept; the four-digit code shows whether you are connected to the right phone. Encrypted in transit. It cannot browse folders, read the clipboard or reach paired devices. Turn it off in Settings on networks you do not trust |
+| Lock and wake | Only paired devices, over the same encrypted channel. There is no unlock request. Each device can refuse in Settings. On Android, Tether asks for the lock ability only: it cannot erase the phone or change its PIN |
 | Finder extensions | Sandboxed. They see only the files you choose, and hand them to Tether |
 | Update check | Only when you press the button. Asks GitHub for the latest version and sends nothing about you or your devices |
 

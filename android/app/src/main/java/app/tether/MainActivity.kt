@@ -11,6 +11,7 @@ import android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -179,6 +180,14 @@ private enum class Tab(val label: String, val icon: Int?) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTonalButton({ go(Tab.Files) }, Modifier.weight(1f)) { Text("Browse Mac") }
             FilledTonalButton({ Engine.readClipboard(true) }, Modifier.weight(1f), enabled = s.online) { Text("Send clipboard") }
+        }
+        val scope = rememberCoroutineScope()
+        val ctx = LocalContext.current
+        var busy by remember { mutableStateOf(false) }
+        fun ask(lock: Boolean) { busy = true; scope.launch { try { Toast.makeText(ctx, Engine.screen(lock), Toast.LENGTH_LONG).show() } finally { busy = false } } }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton({ ask(true) }, Modifier.weight(1f), enabled = s.online && !busy) { Icon(Icons.Default.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lock Mac") }
+            FilledTonalButton({ ask(false) }, Modifier.weight(1f), enabled = s.online && !busy) { Text("Wake screen") }
         }
         Panel("Recent files") {
             if (s.transfers.isEmpty()) Quiet("Files you send or download appear here.")
@@ -437,6 +446,8 @@ private data class Remote(val name: String, val dir: Boolean, val size: Long, va
     val power = ctx.getSystemService(PowerManager::class.java)
     var exempt by remember { mutableStateOf(power.isIgnoringBatteryOptimizations(ctx.packageName)) }
     val battery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { exempt = power.isIgnoringBatteryOptimizations(ctx.packageName) }
+    var canLock by remember { mutableStateOf(Screen.canLock(ctx)) }
+    val admin = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { canLock = Screen.canLock(ctx) }
     @Composable fun Head(t: String) = Text(t, Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -453,6 +464,11 @@ private data class Remote(val name: String, val dir: Boolean, val size: Long, va
         if (s.relayReady) SwitchRow("Use relay when apart", if (c.wifiOnly) "Works on other Wi-Fi networks. Turn off Wi-Fi only to use it on mobile data" else "Connects through your Firebase project", c.relay) { v -> Engine.update { it.copy(relay = v) } }
         SwitchRow("Wi-Fi only", "Turn off to connect on mobile data too", c.wifiOnly) { v -> Engine.update { it.copy(wifiOnly = v) } }
         SwitchRow("Keep running in the background", "Exempts Tether from battery optimisation", exempt, !exempt) { battery.launch(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))) }
+        Head("Lock and wake")
+        SwitchRow("Let the Mac lock this phone", if (canLock) "Turn this off before uninstalling Tether" else "Android asks you to make Tether a device admin app. After the Mac locks it, the phone wants your PIN, pattern or password, not a fingerprint", canLock) { on ->
+            if (on) admin.launch(Screen.askToLock(ctx)) else { Screen.stopLocking(ctx); canLock = false }
+        }
+        SwitchRow("Let the Mac turn on the screen", "The phone stays locked", c.remoteWake) { v -> Engine.update { it.copy(remoteWake = v) } }
         Head("Clipboard")
         SwitchRow("Sync automatically", null, c.autoClipboard) { v -> Engine.update { it.copy(autoClipboard = v) } }
         Choice("Keep at most", c.clipLimit, listOf(10, 50, 100, 500).map { it to "$it items" }) { v -> Engine.update { it.copy(clipLimit = v) } }

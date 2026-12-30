@@ -54,21 +54,21 @@ data class Settings(
     val deviceName: String = Build.MODEL, val autoClipboard: Boolean = true, val clipLimit: Int = 100, val clipDays: Int = 7,
     val autoConnect: Boolean = true, val relay: Boolean = true, val wifiOnly: Boolean = true, val maxTransferMb: Int = 0, val downloadTree: String? = null,
     val theme: String = "system", val muted: Set<String> = setOf("clipboard"), val standard: Set<String> = emptySet(), val trees: List<String> = emptyList(),
-    val activePeer: String? = null,
+    val activePeer: String? = null, val remoteWake: Boolean = true,
 ) {
     fun json() = JSONObject().put("name", deviceName).put("autoClip", autoClipboard).put("clipLimit", clipLimit).put("clipDays", clipDays).put("auto", autoConnect)
         .put("wifi", wifiOnly).put("max", maxTransferMb).put("down", downloadTree).put("theme", theme).put("muted", JSONArray(muted)).put("std", JSONArray(standard))
-        .put("trees", JSONArray(trees)).put("peer", activePeer).put("relay", relay)
+        .put("trees", JSONArray(trees)).put("peer", activePeer).put("relay", relay).put("wake", remoteWake)
     companion object {
         fun of(j: JSONObject) = Settings(j.getString("name"), j.getBoolean("autoClip"), j.getInt("clipLimit"), j.getInt("clipDays"), j.getBoolean("auto"), j.optBoolean("relay", true), j.getBoolean("wifi"),
-            j.getInt("max"), j.str("down"), j.getString("theme"), j.getJSONArray("muted").strings().toSet(), j.getJSONArray("std").strings().toSet(), j.getJSONArray("trees").strings(), j.str("peer"))
+            j.getInt("max"), j.str("down"), j.getString("theme"), j.getJSONArray("muted").strings().toSet(), j.getJSONArray("std").strings().toSet(), j.getJSONArray("trees").strings(), j.str("peer"), j.optBoolean("wake", true))
     }
 }
 
 data class Snapshot(
     val peers: List<Peer> = emptyList(), val peer: Peer? = null, val online: Boolean = false, val via: String = "", val free: Long = 0, val total: Long = 0,
     val transfers: List<Transfer> = emptyList(), val clips: List<Clip> = emptyList(), val settings: Settings = Settings(),
-    val relayReady: Boolean = false,
+    val relayReady: Boolean = false, val screen: Boolean = false,
 ) { val pending get() = transfers.filter { !it.finished } }
 
 sealed interface Pairing {
@@ -104,6 +104,7 @@ object Engine : TransferHost {
     private var session: Session? = null
     private var free = 0L
     private var total = 0L
+    private var screen = false // the Mac knows the lock and wake requests (Tether 1.3 or later)
     private var lastClip = ""
     private var refreshPending = false
     private val requests = HashMap<Int, (Result<JSONObject>) -> Unit>()
@@ -170,7 +171,7 @@ object Engine : TransferHost {
 
     private fun notify(kind: String, title: String, text: String, open: Transfer? = null) { if (kind !in settings.muted) Notes.event(ctx, title, text, open) }
     private fun active() = peers.firstOrNull { it.key == settings.activePeer } ?: peers.firstOrNull()
-    private fun snapshot() = Snapshot(peers, active(), session != null, session?.label ?: "", free, total, transfers.items, clips, settings, active()?.relay != null)
+    private fun snapshot() = Snapshot(peers, active(), session != null, session?.label ?: "", free, total, transfers.items, clips, settings, active()?.relay != null, session != null && screen)
 
     fun update(f: (Settings) -> Settings) = post {
         val old = settings
@@ -187,7 +188,7 @@ object Engine : TransferHost {
 
     private fun hello(): JSONObject {
         val s = StatFs(Environment.getExternalStorageDirectory().path)
-        return JSONObject().put("t", "hello").put("name", settings.deviceName).put("platform", "android").put("free", s.availableBytes).put("total", s.totalBytes)
+        return JSONObject().put("t", "hello").put("name", settings.deviceName).put("platform", "android").put("screen", true).put("free", s.availableBytes).put("total", s.totalBytes)
     }
 
     private fun opened(s: Session, p: Peer) {
@@ -201,7 +202,7 @@ object Engine : TransferHost {
             transfers.disconnected()
             old.close()
         }
-        session = s
+        session = s; screen = false
         savePeer((active() ?: p).copy(lastSeen = System.currentTimeMillis()))
         s.start({ m -> post { if (session === s) handle(m, s) } }, { id, off, d -> post { if (session === s) transfers.data(id, off, d, s) } }, { post { closed(s, p.key) } })
         s.send(hello())
@@ -238,7 +239,7 @@ object Engine : TransferHost {
         when {
             t == "ping" -> s.send(JSONObject().put("t", "pong"))
             t == "hello" -> {
-                free = m.optLong("free"); total = m.optLong("total")
+                free = m.optLong("free"); total = m.optLong("total"); screen = m.optBoolean("screen")
                 active()?.let { p ->
                     val hosts = m.optJSONArray("hosts")?.strings().orEmpty()
                     savePeer(p.copy(name = m.optString("name", p.name).take(64), hosts = (hosts + p.hosts).distinct().take(12), port = m.optInt("port", p.port)))
@@ -256,12 +257,30 @@ object Engine : TransferHost {
                 notify("clipboard", "Clipboard received", "From ${c.source}")
             }
             t == "res" -> requests.remove(m.optInt("id"))?.invoke(if (m.optBoolean("ok")) Result.success(m) else Result.failure(Refused(m.optString("error", "Request failed"))))
+            t == "screen.lock" || t == "screen.wake" -> io.execute {
+                val r = JSONObject().put("t", "res").put("id", m.opt("id"))
+                try {
+                    if (t == "screen.lock") r.put("note", Screen.lock(ctx))
+                    else if (settings.remoteWake) Screen.wake(ctx) else throw Refused("Turned off in Tether's settings on the phone")
+                    r.put("ok", true)
+                } catch (e: Exception) { r.put("ok", false).put("error", e.message ?: "Request failed") }
+                post { if (session === s) s.send(r) }
+            }
             t.startsWith("fs.") -> io.execute {
                 val r = try { handleFileRequest(m, roots()).put("ok", true) } catch (e: Exception) { JSONObject().put("ok", false).put("error", e.message ?: "Request failed") }
                 post { if (session === s) s.send(r.put("t", "res").put("id", m.opt("id"))) }
             }
             t.startsWith("xfer.") -> transfers.handle(m, s)
         }
+    }
+
+    /** Locks the Mac or turns its screen on, and says how it went. */
+    suspend fun screen(lock: Boolean): String {
+        val s = snap
+        if (!s.online) return "Mac is offline"
+        if (!s.screen) return "Update Tether on the Mac to version 1.3 or later"
+        return try { request(JSONObject().put("t", if (lock) "screen.lock" else "screen.wake")).str("note") ?: if (lock) "${s.peer?.name} is locked" else "${s.peer?.name}'s screen is on" }
+        catch (e: Refused) { e.message ?: "Request failed" }
     }
 
     suspend fun request(m: JSONObject): JSONObject = withTimeoutOrNull(60_000) {

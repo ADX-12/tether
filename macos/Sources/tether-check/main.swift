@@ -223,6 +223,23 @@ check("no partial files left", (try? fm.contentsOfDirectory(atPath: phone.home.a
 }
 
 if group != "large" {
+print("Lock and wake")
+func ask(_ a: ScreenAction) -> String {
+    let sem = DispatchSemaphore(value: 0); var out = ""
+    Task { do { out = try await phone.engine.screen(a, on: M) ?? "ok" } catch { out = error.localizedDescription }; sem.signal() }
+    return sem.wait(timeout: .now() + 10) == .success ? out : "no answer"
+}
+var asked: [ScreenAction] = []
+mac.engine.onScreen = { a, done in asked.append(a); done(.success(a == .lock ? "remark" : nil)) }
+_ = wait { phone.engine.snapshot().online[M]?.screen == true }
+check("lock request arrives, with its remark", ask(.lock) == "remark" && asked == [.lock])
+check("wake request arrives", ask(.wake) == "ok" && asked == [.lock, .wake])
+mac.engine.onScreen = { _, done in done(.failure(TetherError.message("did not lock"))) }
+check("a failure is reported", ask(.lock) == "did not lock")
+var off = mac.engine.snapshot().settings; off.remoteScreen = false; mac.engine.update(off)
+asked = []; mac.engine.onScreen = { a, done in asked.append(a); done(.success(nil)) }
+check("refused when switched off", ask(.lock).hasPrefix("Turned off") && asked.isEmpty)
+
 print("Offline queue")
 phone.engine.disconnectAll()
 _ = wait { mac.engine.snapshot().online.isEmpty }

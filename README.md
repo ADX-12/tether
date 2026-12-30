@@ -10,6 +10,15 @@ No account and no cloud, unless you turn on the optional [relay](docs/FIREBASE.m
 * **From Finder.** Right-click files, then Share > Tether, or Quick Actions > Send with Tether. macOS keeps new extensions off until you turn them on once
   in System Settings > General > Login Items & Extensions.
 
+## Lock and wake
+
+Lock the Mac from the phone or the phone from the Mac, or turn on the other device's screen. Works on the same Wi-Fi and through the relay.
+
+* The phone needs one permission first: Tether on the phone > Settings > **Let the Mac lock this phone**.
+* Waking turns the screen on. It never unlocks: you still need your password, PIN or fingerprint.
+* A Mac that is asleep cannot be reached. To keep a plugged-in Mac reachable, see [Troubleshooting](docs/TROUBLESHOOTING.md).
+* Either device can refuse these requests in its Settings.
+
 ## Download
 
 | | |
@@ -35,6 +44,9 @@ identical-file detection, resume after network loss and after the app is killed,
 
 The relay was tested the same way against a local stand-in for Firebase (`macos/scripts/relay-test-server.mjs`), including dropped
 connections, expired sign-ins and server errors. It has not yet run against a real Firebase project.
+
+Lock and wake were tested with the Android 14 emulator, on a direct connection, and through the relay stand-in with the phone on mobile data. Locking a real Mac
+was tested once from a sandboxed test app; turning on a Mac display that is off has not been tested.
 
 Built but not yet tested on real hardware: camera QR scanning, automatic discovery from a phone, Finder's
 Services menu, global shortcuts, drag and drop, open at login, battery behaviour, files over 300 MB. 

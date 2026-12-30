@@ -34,6 +34,9 @@ final class AppModel: ObservableObject {
     private(set) var pasteboard = PasteboardWatcher()
     @Published var quickShares: [QuickShareItem] = []
     @Published var quickShareProblem: String?
+    /// Result of the last lock or wake request, shown for a few seconds.
+    @Published var screenNote: String?
+    @Published var screenBusy = false
     let quickShare = QuickShareReceiver()
     private let sharePanel = QuickSharePanel()
     private var openWhenDone: Set<UUID> = []
@@ -201,6 +204,19 @@ final class AppModel: ObservableObject {
     func sendClipboard() {
         guard let (t, h) = pasteboard.read() else { NSSound.beep(); return }
         engine?.localClip(t, html: h, manual: true)
+    }
+
+    func screen(_ a: ScreenAction) {
+        guard let p = peer, let e = engine, !screenBusy else { return }
+        screenBusy = true; screenNote = nil
+        Task {
+            let text: String
+            do { text = try await e.screen(a, on: p.id) ?? (a == .lock ? "\(p.name) is locked" : "\(p.name)'s screen is on") }
+            catch { text = error.localizedDescription }
+            screenNote = text; screenBusy = false
+            try? await Task.sleep(for: .seconds(8))
+            if screenNote == text { screenNote = nil }
+        }
     }
 
     func copy(_ c: Clip) { pasteboard.write(c.text, html: c.html) }

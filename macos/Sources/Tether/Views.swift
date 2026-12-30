@@ -23,6 +23,19 @@ struct Card<Content: View>: View {
     }
 }
 
+struct ScreenButtons: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button { model.screen(.lock) } label: { Label("Lock Phone", systemImage: "lock") }
+                Button { model.screen(.wake) } label: { Label("Wake Screen", systemImage: "sun.max") }
+            }.disabled(!model.isOnline || model.screenBusy)
+            if let n = model.screenNote { Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -115,6 +128,7 @@ struct DashboardView: View {
                     ProgressView(value: Double(info.total - info.free), total: Double(info.total)).frame(maxWidth: 260)
                     Text("\(bytes(info.free)) free of \(bytes(info.total))").font(.caption).foregroundStyle(.secondary)
                 }
+                ScreenButtons().padding(.top, 6)
             }
             Spacer()
             VStack(alignment: .trailing) {
@@ -428,6 +442,11 @@ struct SettingsView: View {
                     .onSubmit { model.update { $0.extraAddress = address } }
                 Text("The phone also tries this address when Wi-Fi discovery fails, for example over a VPN such as Tailscale.").font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Listening on port", value: "\(model.engine?.port ?? 0)")
+            }
+            Section("Lock and wake") {
+                Toggle("Let paired devices lock this Mac and turn on its screen", isOn: Binding(get: { model.snap.settings.remoteScreen ?? true }, set: { v in model.update { $0.remoteScreen = v } }))
+                Text("Unlocking always needs your password or Touch ID here. A Mac that is asleep cannot be reached. To stay reachable while plugged in, turn on Prevent automatic sleeping when the display is off in System Settings > Battery > Options.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Relay for different networks") {
                 if let r = model.snap.relay {

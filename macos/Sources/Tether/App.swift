@@ -89,6 +89,7 @@ struct MenuBarView: View {
                     Button("Quick Send…") { model.quickSend() }.help("Control-Option-Command-S")
                     Button("Send Clipboard") { model.sendClipboard() }.help("Control-Option-Command-C")
                 }
+                ScreenButtons()
                 ForEach(model.active.prefix(3)) { TransferRow(t: $0, compact: true) }
                 if let c = model.snap.clips.first {
                     Divider()

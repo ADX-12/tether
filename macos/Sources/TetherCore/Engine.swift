@@ -12,7 +12,11 @@ public enum EngineEvent {
     case listening(UInt16), listenFailed(String)
 }
 
-public struct PeerInfo: Equatable { public var free: Int64 = 0, total: Int64 = 0, via = "" }
+public struct PeerInfo: Equatable {
+    public var free: Int64 = 0, total: Int64 = 0, via = ""
+    /// The other device knows the lock and wake requests (Tether 1.3 or later).
+    public var screen = false
+}
 
 public struct Snapshot {
     public var peers: [Peer] = []
@@ -57,6 +61,8 @@ public final class Engine: TransferHost, @unchecked Sendable {
     public private(set) var settings: Settings
     public private(set) var transfers: TransferManager!
     public var onEvent: ((EngineEvent) -> Void)?
+    /// Carries out a lock or wake request from a paired device. The checks replace it, so they never lock the Mac they run on.
+    public var onScreen: (ScreenAction, @escaping (Result<String?, Error>) -> Void) -> Void = ScreenControl.run
 
     private var peers: [Peer]
     private var clips: [Clip]
@@ -274,7 +280,7 @@ public final class Engine: TransferHost, @unchecked Sendable {
     private func hello() -> Message {
         let v = try? FileManager.default.homeDirectoryForCurrentUser.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
         return ["t": "hello", "name": settings.deviceName, "platform": "macos", "port": Int(port),
-                "hosts": Self.addresses() + extra,
+                "hosts": Self.addresses() + extra, "screen": true,
                 "free": v?.volumeAvailableCapacityForImportantUsage ?? 0, "total": Int64(v?.volumeTotalCapacity ?? 0)]
     }
     private var extra: [String] {
@@ -297,7 +303,7 @@ public final class Engine: TransferHost, @unchecked Sendable {
         switch t {
         case "ping": s.send(["t": "pong"])
         case "hello":
-            info[peer] = PeerInfo(free: int(m["free"]), total: int(m["total"]), via: s.transport.label)
+            info[peer] = PeerInfo(free: int(m["free"]), total: int(m["total"]), via: s.transport.label, screen: m["screen"] as? Bool ?? false)
             if let i = peers.firstIndex(where: { $0.id == peer }) {
                 peers[i].name = String((m["name"] as? String ?? peers[i].name).prefix(64))
                 peers[i].platform = m["platform"] as? String ?? peers[i].platform
@@ -326,6 +332,20 @@ public final class Engine: TransferHost, @unchecked Sendable {
                 }
                 queue.async { s.send(reply) }
             }
+        case "screen.lock", "screen.wake":
+            let id = m["id"] ?? 0
+            let reply = { [queue] (r: Result<String?, Error>) in
+                var out: Message = ["t": "res", "id": id, "ok": true]
+                switch r {
+                case .success(let note): out["note"] = note
+                case .failure(let e): out["ok"] = false; out["error"] = e.localizedDescription
+                }
+                queue.async { s.send(out) }
+            }
+            guard settings.remoteScreen ?? true else {
+                reply(.failure(TetherError.message("Turned off in Tether's settings on \(settings.deviceName)"))); return
+            }
+            onScreen(t == "screen.lock" ? .lock : .wake, reply)
         case _ where t.hasPrefix("xfer."): transfers.handle(m, s, peer: peer)
         default: break
         }
@@ -482,6 +502,13 @@ public final class Engine: TransferHost, @unchecked Sendable {
                 }
             }
         }
+    }
+
+    /// Locks the other device or turns its screen on. Returns an extra remark from it, if any.
+    @discardableResult public func screen(_ a: ScreenAction, on peer: String) async throws -> String? {
+        guard let i = snapshot().online[peer] else { throw TetherError.message("Device is offline") }
+        guard i.screen else { throw TetherError.message("Update Tether on the other device to version 1.3 or later") }
+        return try await request(peer, ["t": "screen.\(a.rawValue)"])["note"] as? String
     }
 
     private func failRequests(_ peer: String) {

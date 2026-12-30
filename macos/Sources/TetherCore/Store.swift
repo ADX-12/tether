@@ -16,6 +16,8 @@ public struct Settings: Codable, Equatable {
     public var extraAddress = ""
     // Optional so settings saved by older versions still load. nil means on.
     public var quickShare: Bool?
+    /// Whether paired devices may lock this Mac and turn on its screen. nil means yes.
+    public var remoteScreen: Bool?
     public init() {}
 }
 

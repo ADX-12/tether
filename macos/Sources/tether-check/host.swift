@@ -20,11 +20,13 @@ func runHost(_ dir: URL) throws {
         default: print("EVENT \(ev)".prefix(90))
         }
     }
+    var locked = false // stands in for the real screen
+    e.onScreen = { a, done in locked = a == .lock; print("SCREEN \(a) locked=\(locked)"); done(.success(nil)) }
     e.start()
     while let line = readLine() {
         let a = line.split(separator: " ", maxSplits: 3).map(String.init)
         let snap = e.snapshot()
-        let peer = snap.peers.first?.id ?? ""
+        let peer = snap.online.keys.first ?? snap.peers.first?.id ?? ""
         switch a.first {
         case "pair": print("LINK \(e.beginPairing().string)")
         case "clip": e.localClip(String(line.dropFirst(5)), html: "<b>\(line.dropFirst(5))</b>", manual: true)
@@ -40,6 +42,10 @@ func runHost(_ dir: URL) throws {
                     try await RelayClient.test(c); e.setRelay(c); print("RELAY ready")
                 } catch { print("RELAY ERROR \(error.localizedDescription)") }
             }
+        case "lock", "wake":
+            let act = ScreenAction(rawValue: a[0])!
+            Task { do { print("SCREEN OK \(try await e.screen(act, on: peer) ?? "-")") } catch { print("SCREEN ERROR \(error.localizedDescription)") } }
+        case "allow": var x = snap.settings; x.remoteScreen = a[1] == "on"; e.update(x)
         case "drop": e.disconnectAll()
         case "resolve": if let t = snap.transfers.last(where: { $0.state == .conflict }) { e.resolve(t.id, ConflictPolicy(rawValue: a[1])!) }
         case "pull": e.pull(a[1], a[2], name: (a[2] as NSString).lastPathComponent, size: 0, from: peer)
